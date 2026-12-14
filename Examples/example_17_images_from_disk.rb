@@ -2,9 +2,10 @@
 # Example 17 — Images from Disk
 #
 # Usage:
-#   PDFNATIVE_LIB=/path/to/libpdfnative.so IMAGE_DIR=/path/to/photos ruby example_17_images_from_disk.rb
+#   PDFNATIVE_LIB=/path/to/pdfnative.so IMAGE_DIR=/path/to/photos ruby example_17_images_from_disk.rb
 
 $LOAD_PATH.unshift File.join(__dir__, '..', 'lib')
+require 'fileutils'
 require 'majorsilence_pdf'
 
 lib_path   = ENV['PDFNATIVE_LIB'] or abort 'Set PDFNATIVE_LIB.'
@@ -13,7 +14,7 @@ image_path = ENV['IMAGE_PATH'].to_s
 output_dir = File.join(__dir__, 'output')
 FileUtils.mkdir_p(output_dir)
 
-lib    = MajorsilencePdf::PdfLibrary.load(lib_path)
+lib    = PdfLibrary.load(lib_path)
 w, h   = 595.28, 841.89
 margin = 50.0
 
@@ -36,18 +37,18 @@ jpeg_paths =
     []
   end
 
-doc    = MajorsilencePdf::PdfDocument.new(lib)
+doc    = PdfDocument.new(lib)
 doc.set_title('Images from Disk')
 canvas = doc.add_page(w, h)
 
-heading = MajorsilencePdf::PdfStyle.new(lib); heading.set_size(18).set_bold
+heading = PdfStyle.new(lib); heading.set_size(18).set_bold
 canvas.draw_text('Images from Disk', margin, 40, heading.handle); heading.close
 
-cap_s = MajorsilencePdf::PdfStyle.new(lib); cap_s.set_size(8).set_color(80, 80, 80)
+cap_s = PdfStyle.new(lib); cap_s.set_size(8).set_color(80, 80, 80)
 y     = 68.0
 
 if jpeg_paths.any?
-  info = MajorsilencePdf::PdfStyle.new(lib); info.set_size(9).set_color(80, 80, 80)
+  info = PdfStyle.new(lib); info.set_size(9).set_color(80, 80, 80)
   canvas.draw_text("Embedding #{jpeg_paths.size} JPEG(s)", margin, y, info.handle); info.close
   y += 14
 
@@ -61,7 +62,7 @@ if jpeg_paths.any?
     canvas.draw_text(File.basename(path), bx, by + thumb_h + 4, cap_s.handle)
   end
 else
-  info = MajorsilencePdf::PdfStyle.new(lib); info.set_size(10).set_color(160, 80, 0)
+  info = PdfStyle.new(lib); info.set_size(10).set_color(160, 80, 0)
   canvas.draw_text('IMAGE_DIR or IMAGE_PATH not set. Using synthetic images.', margin, y, info.handle)
   info.close
   y += 18
@@ -81,7 +82,7 @@ else
   end
   y += thumb_h + 24
 
-  note = MajorsilencePdf::PdfStyle.new(lib); note.set_size(9).set_color(130, 130, 130)
+  note = PdfStyle.new(lib); note.set_size(9).set_color(130, 130, 130)
   canvas.draw_textbox(
     'Set IMAGE_DIR=/path/to/photos to embed real JPEG images, ' \
     'or IMAGE_PATH=/path/to/photo.jpg for a single image.',

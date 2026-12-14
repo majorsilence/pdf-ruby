@@ -15,6 +15,9 @@ on:
   push:
     tags:
       - 'v*'
+      # rake release tags prereleases with dots (v1.0.0.alpha.1); the
+      # hyphenated tag kept for parity with the other wrappers must not publish.
+      - '!v*-*'
   workflow_dispatch: {}
 
 jobs:
@@ -36,6 +39,18 @@ jobs:
         with:
           bundler-cache: true
           ruby-version: ruby
+
+      # Test against the Reporting release that this gem version matches
+      # (27.0.0.alpha.16 -> v27.0.0-alpha.16).
+      - name: Install test font
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq fonts-dejavu-core
+
+      - name: Fetch pdfnative
+        run: |
+          version=$(ruby -r./lib/majorsilence_pdf/version -e 'puts MajorsilencePdf::VERSION.sub(/\.(?=[a-z])/, "-")')
+          .github/scripts/fetch-pdfnative.sh "v$version"
+        env:
+          GH_TOKEN: ${{ github.token }}
 
       - name: Run tests
         run: bundle exec rake test

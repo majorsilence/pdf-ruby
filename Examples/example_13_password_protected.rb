@@ -6,7 +6,7 @@
 # Creates an AES-256 password-protected PDF.
 #
 # Usage:
-#   PDFNATIVE_LIB=/path/to/libpdfnative.so ruby example_06_security.rb
+#   PDFNATIVE_LIB=/path/to/pdfnative.so ruby example_06_security.rb
 
 $LOAD_PATH.unshift File.join(__dir__, '..', 'lib')
 require 'majorsilence_pdf/pdf_native'

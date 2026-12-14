@@ -2,10 +2,11 @@
 # Example 07 — Image
 #
 # Usage:
-#   PDFNATIVE_LIB=/path/to/libpdfnative.so ruby example_07_image.rb
+#   PDFNATIVE_LIB=/path/to/pdfnative.so ruby example_07_image.rb
 #   PDFNATIVE_LIB=... JPEG_PATH=/path/to/photo.jpg ruby example_07_image.rb
 
 $LOAD_PATH.unshift File.join(__dir__, '..', 'lib')
+require 'fileutils'
 require 'majorsilence_pdf'
 
 lib_path  = ENV['PDFNATIVE_LIB'] or abort 'Set PDFNATIVE_LIB.'
@@ -13,7 +14,7 @@ jpeg_path = ENV['JPEG_PATH'].to_s
 output_dir = File.join(__dir__, 'output')
 FileUtils.mkdir_p(output_dir)
 
-lib    = MajorsilencePdf::PdfLibrary.load(lib_path)
+lib    = PdfLibrary.load(lib_path)
 w, h   = 595.28, 841.89
 
 def make_gradient(pw, ph)
@@ -37,14 +38,14 @@ def make_checkerboard(pw, ph, cell = 20)
   pixels
 end
 
-doc    = MajorsilencePdf::PdfDocument.new(lib)
+doc    = PdfDocument.new(lib)
 doc.set_title('Image Embedding')
 canvas = doc.add_page(w, h)
 
-heading = MajorsilencePdf::PdfStyle.new(lib); heading.set_size(18).set_bold
+heading = PdfStyle.new(lib); heading.set_size(18).set_bold
 canvas.draw_text('Image Embedding', 72, 40, heading.handle); heading.close
 
-label = MajorsilencePdf::PdfStyle.new(lib); label.set_size(10)
+label = PdfStyle.new(lib); label.set_size(10)
 y     = 70.0
 
 # Gradient

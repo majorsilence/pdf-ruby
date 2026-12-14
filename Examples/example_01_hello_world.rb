@@ -6,7 +6,7 @@
 # Creates a single A4 page PDF with a title and body text.
 #
 # Usage:
-#   PDFNATIVE_LIB=/path/to/libpdfnative.so ruby example_01_hello_world.rb
+#   PDFNATIVE_LIB=/path/to/pdfnative.so ruby example_01_hello_world.rb
 
 $LOAD_PATH.unshift File.join(__dir__, '..', 'lib')
 require 'majorsilence_pdf/pdf_native'

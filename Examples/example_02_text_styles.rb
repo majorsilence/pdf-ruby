@@ -6,7 +6,7 @@
 # Demonstrates font sizes, bold, italic, colours, alignment, and decorations.
 #
 # Usage:
-#   PDFNATIVE_LIB=/path/to/libpdfnative.so ruby example_02_text_styles.rb
+#   PDFNATIVE_LIB=/path/to/pdfnative.so ruby example_02_text_styles.rb
 
 $LOAD_PATH.unshift File.join(__dir__, '..', 'lib')
 require 'majorsilence_pdf/pdf_native'

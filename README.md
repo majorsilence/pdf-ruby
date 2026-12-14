@@ -27,6 +27,8 @@ Install from [RubyGems](https://rubygems.org/gems/majorsilence_pdf):
 gem install majorsilence_pdf
 ```
 
+Add `--pre` for a pre-release such as `27.0.0.alpha.16`.
+
 Or add it to your `Gemfile`:
 
 ```ruby
@@ -55,12 +57,12 @@ The gem itself has no dependency beyond `fiddle` (Ruby's standard FFI library). 
 
 ### Get the pdfnative shared library
 
-Download the native library from a [Majorsilence Reporting release](https://github.com/majorsilence/Reporting/releases) (`majorsilence-pdf-pdfnative-linux.zip`, `-osx.zip`, or `-windows.zip`) and extract it. The directory contains the shared library and all its sibling libraries.
+Download the native library from the [Majorsilence Reporting release](https://github.com/majorsilence/Reporting/releases) that matches the gem version (gem `27.0.0.alpha.16` matches release `v27.0.0-alpha.16`). Pick the `<version>-majorsilence-pdfnative-<platform>.zip` asset (`linux-x64`, `linux-arm64`, `osx`, `windows-x64` or `windows-arm64`) and extract it. Keep the shared library next to its sibling libraries.
 
 | Platform | Library filename |
 |---|---|
-| Linux | `libpdfnative.so` |
-| macOS | `libpdfnative.dylib` |
+| Linux | `pdfnative.so` |
+| macOS | `pdfnative.dylib` |
 | Windows | `pdfnative.dll` |
 
 ---
@@ -70,7 +72,7 @@ Download the native library from a [Majorsilence Reporting release](https://gith
 ```ruby
 require 'majorsilence_pdf'
 
-lib = PdfLibrary.load('/path/to/libpdfnative.so')
+lib = PdfLibrary.load('/path/to/pdfnative.so')
 
 doc = PdfDocument.new(lib)
 doc.set_title('Hello World')
@@ -98,7 +100,7 @@ doc.close
 ```ruby
 require 'majorsilence_pdf'
 
-lib = PdfLibrary.load('/path/to/libpdfnative.so')
+lib = PdfLibrary.load('/path/to/pdfnative.so')
 
 doc = PdfDocument.new(lib)
 canvas = doc.add_page(*PAGE_A4)
@@ -129,6 +131,23 @@ export LD_LIBRARY_PATH=/path/to/pdfnative-dir:$LD_LIBRARY_PATH
 ruby your_script.rb
 ```
 
+## Images
+
+`canvas.draw_image` takes raw RGB24 bytes or a whole colour (3-component) JPEG file. For a JPEG, pass `0, 0` to read the pixel dimensions from the file.
+
+```ruby
+canvas.draw_image(rgb_bytes, 300, 150, 72, 72, 300, 150)
+canvas.draw_image(File.binread('photo.jpg'), 0, 0, 72, 240, 200, 150, is_jpeg: true)
+```
+
+## Fonts and Unicode
+
+The built-in PDF fonts (Helvetica, Times-Roman, Courier) cover Windows-1252 only; drawing any other character with them raises. Embed a TrueType font for other scripts:
+
+```ruby
+style = PdfStyle.new(lib).set_font_file('/path/to/DejaVuSans.ttf')
+```
+
 ---
 
 ## More examples
@@ -136,8 +155,21 @@ ruby your_script.rb
 See the [`Examples/`](Examples) directory for 18 ready-to-run scripts covering text styles, shapes, images, custom fonts, Unicode/RTL text, invoices, dashboards, password protection, table layout, and PDF merging. Each expects `PDFNATIVE_LIB` set to the path of the shared library:
 
 ```bash
-PDFNATIVE_LIB=/path/to/libpdfnative.so ruby Examples/example_01_hello_world.rb
+PDFNATIVE_LIB=/path/to/pdfnative.so ruby Examples/example_01_hello_world.rb
 ```
+
+---
+
+## Running the tests
+
+The tests run against the real library and fail, rather than skip, without it. They also need a TrueType font: DejaVu Sans by default (`fonts-dejavu-core`), or set `PDF_TEST_FONT`.
+
+```bash
+bundle install
+PDFNATIVE_LIB=/path/to/pdfnative.so bundle exec rake test
+```
+
+CI runs them against the latest stable and pre-release libraries, downloaded by `.github/scripts/fetch-pdfnative.sh`.
 
 ---
 
@@ -155,18 +187,17 @@ One-time setup on rubygems.org, under Profile -> Trusted publishers (or "Pending
 | Workflow filename | `publish.yml` |
 | Environment | `release` |
 
-To cut a release:
+To cut a release, set the version to match the Reporting release, commit, and push a `v<gem version>` tag:
 
 ```bash
-# Bump the version
-$EDITOR lib/majorsilence_pdf/version.rb
+$EDITOR lib/majorsilence_pdf/version.rb   # e.g. 27.0.0.alpha.16
 
-git commit -am "Release vX.Y.Z"
-git tag vX.Y.Z
-git push origin main --tags
+git commit -am "Release 27.0.0-alpha.16: ..."
+git tag v27.0.0.alpha.16                  # dots, not hyphens
+git push origin release/27.x v27.0.0.alpha.16
 ```
 
-Pushing the `vX.Y.Z` tag triggers the workflow, which runs the test suite and then uses [`rubygems/release-gem`](https://github.com/rubygems/release-gem) to build and push the gem.
+Pushing the tag triggers the workflow, which downloads the matching native library, runs the test suite and then uses [`rubygems/release-gem`](https://github.com/rubygems/release-gem) to build and push the gem. Tags containing a hyphen (`v27.0.0-alpha.16`) do not trigger it.
 
 ---
 

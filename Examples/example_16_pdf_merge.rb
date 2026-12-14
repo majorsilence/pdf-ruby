@@ -6,7 +6,7 @@
 # Creates two PDF documents in memory and merges them into a single file.
 #
 # Usage:
-#   PDFNATIVE_LIB=/path/to/libpdfnative.so ruby example_05_merge.rb
+#   PDFNATIVE_LIB=/path/to/pdfnative.so ruby example_05_merge.rb
 
 $LOAD_PATH.unshift File.join(__dir__, '..', 'lib')
 require 'majorsilence_pdf/pdf_native'

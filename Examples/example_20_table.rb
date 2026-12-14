@@ -6,7 +6,7 @@
 # Creates a styled table with a header, alternating row colours, and a border.
 #
 # Usage:
-#   PDFNATIVE_LIB=/path/to/libpdfnative.so ruby example_04_table.rb
+#   PDFNATIVE_LIB=/path/to/pdfnative.so ruby example_04_table.rb
 
 $LOAD_PATH.unshift File.join(__dir__, '..', 'lib')
 require 'majorsilence_pdf/pdf_native'

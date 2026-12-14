@@ -1,5 +1,5 @@
 # frozen_string_literal: true
 
 module MajorsilencePdf
-  VERSION = '26.0.1'
+  VERSION = '27.0.0.alpha.16'
 end

@@ -14,7 +14,7 @@ Gem::Specification.new do |spec|
                       'required. Supports text styling, shapes, images, tables, fonts, encryption, ' \
                       'annotations, hyperlinks, and PDF merging.'
   spec.homepage    = 'https://github.com/majorsilence/Reporting'
-  spec.licenses    = ['MIT', 'Apache-2.0', 'BSD-2-Clause']
+  spec.licenses    = ['MIT', 'Apache-2.0', 'BSD-3-Clause']
 
   spec.metadata['homepage_uri']          = spec.homepage
   spec.metadata['source_code_uri']       = 'https://github.com/majorsilence/pdf-ruby'

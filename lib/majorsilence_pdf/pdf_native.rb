@@ -10,14 +10,14 @@ require 'tempfile'
 # is spawned, no .NET runtime is required on the host.
 #
 # Platform-specific library filenames:
-#   Linux:   libpdfnative.so
-#   macOS:   libpdfnative.dylib
+#   Linux:   pdfnative.so
+#   macOS:   pdfnative.dylib
 #   Windows: pdfnative.dll
 #
 # Usage:
 #   require 'majorsilence_pdf/pdf_native'
 #
-#   lib = PdfLibrary.load('/path/to/libpdfnative.so')
+#   lib = PdfLibrary.load('/path/to/pdfnative.so')
 #
 #   doc = PdfDocument.new(lib)
 #   doc.set_title('My Report')
@@ -103,6 +103,7 @@ module PdfLibrary
       pdf_canvas_draw_line:    Fiddle::Function.new(handle['pdf_canvas_draw_line'],    [Fiddle::TYPE_VOIDP, Fiddle::TYPE_FLOAT, Fiddle::TYPE_FLOAT, Fiddle::TYPE_FLOAT, Fiddle::TYPE_FLOAT, Fiddle::TYPE_INT, Fiddle::TYPE_INT, Fiddle::TYPE_INT, Fiddle::TYPE_FLOAT], Fiddle::TYPE_INT),
       pdf_canvas_draw_rect:    Fiddle::Function.new(handle['pdf_canvas_draw_rect'],    [Fiddle::TYPE_VOIDP, Fiddle::TYPE_FLOAT, Fiddle::TYPE_FLOAT, Fiddle::TYPE_FLOAT, Fiddle::TYPE_FLOAT, Fiddle::TYPE_INT, Fiddle::TYPE_INT, Fiddle::TYPE_INT, Fiddle::TYPE_INT, Fiddle::TYPE_INT, Fiddle::TYPE_INT, Fiddle::TYPE_INT, Fiddle::TYPE_FLOAT, Fiddle::TYPE_INT], Fiddle::TYPE_INT),
       pdf_canvas_draw_ellipse: Fiddle::Function.new(handle['pdf_canvas_draw_ellipse'], [Fiddle::TYPE_VOIDP, Fiddle::TYPE_FLOAT, Fiddle::TYPE_FLOAT, Fiddle::TYPE_FLOAT, Fiddle::TYPE_FLOAT, Fiddle::TYPE_INT, Fiddle::TYPE_INT, Fiddle::TYPE_INT, Fiddle::TYPE_INT, Fiddle::TYPE_INT, Fiddle::TYPE_INT, Fiddle::TYPE_INT, Fiddle::TYPE_FLOAT, Fiddle::TYPE_INT], Fiddle::TYPE_INT),
+      pdf_canvas_draw_image:   Fiddle::Function.new(handle['pdf_canvas_draw_image'],   [Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP, Fiddle::TYPE_INT, Fiddle::TYPE_INT, Fiddle::TYPE_INT, Fiddle::TYPE_INT, Fiddle::TYPE_FLOAT, Fiddle::TYPE_FLOAT, Fiddle::TYPE_FLOAT, Fiddle::TYPE_FLOAT], Fiddle::TYPE_INT),
       pdf_canvas_draw_table:   Fiddle::Function.new(handle['pdf_canvas_draw_table'],   [Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP, Fiddle::TYPE_FLOAT, Fiddle::TYPE_FLOAT],                    Fiddle::TYPE_INT),
       pdf_canvas_add_link:     Fiddle::Function.new(handle['pdf_canvas_add_link'],     [Fiddle::TYPE_VOIDP, Fiddle::TYPE_FLOAT, Fiddle::TYPE_FLOAT, Fiddle::TYPE_FLOAT, Fiddle::TYPE_FLOAT, Fiddle::TYPE_VOIDP], Fiddle::TYPE_INT),
       pdf_canvas_close:        Fiddle::Function.new(handle['pdf_canvas_close'],        [Fiddle::TYPE_VOIDP],                                                                                Fiddle::TYPE_VOID),
@@ -141,11 +142,21 @@ module PdfLibrary
     fns
   end
 
+  # Fiddle returns a TYPE_VOIDP result as a Fiddle::Pointer on current Rubies and as an Integer
+  # address on older ones, so never call Integer methods (zero?) on it directly.
+  def self.address_of(value)
+    value.nil? ? 0 : value.to_i
+  end
+
+  def self.null_pointer?(value)
+    address_of(value).zero?
+  end
+
   def self.last_error_str(fns)
     ptr = fns[:pdf_last_error].call
-    return 'unknown error' if ptr.nil? || ptr.zero?
+    return 'unknown error' if null_pointer?(ptr)
 
-    Fiddle::Pointer.new(ptr).to_s
+    Fiddle::Pointer.new(address_of(ptr)).to_s.force_encoding('UTF-8')
   end
 end
 
@@ -153,7 +164,7 @@ class PdfDocument
   def initialize(fns)
     @fns = fns
     h = fns[:pdf_doc_create].call
-    raise "pdf_doc_create failed: #{last_error}" if h.nil? || h.zero?
+    raise "pdf_doc_create failed: #{last_error}" if PdfLibrary.null_pointer?(h)
 
     @handle = h
   end
@@ -182,7 +193,7 @@ class PdfDocument
   # width / height in points. A4 = 595.28 x 841.89.
   def add_page(width = 595.28, height = 841.89)
     h = @fns[:pdf_doc_add_page].call(@handle, width.to_f, height.to_f)
-    raise "pdf_doc_add_page failed: #{last_error}" if h.nil? || h.zero?
+    raise "pdf_doc_add_page failed: #{last_error}" if PdfLibrary.null_pointer?(h)
 
     PdfCanvas.new(@fns, h)
   end
@@ -282,6 +293,30 @@ class PdfCanvas
     )
   end
 
+  # Draw an image with its top-left corner at (x, y), scaled to width x height points.
+  #   data - raw RGB24 bytes (pixel_width * pixel_height * 3), or a whole JPEG file
+  #          when is_jpeg is true. For a JPEG, pass 0 for the pixel dimensions to read
+  #          them from the file. Only 3-component (colour) JPEGs are supported.
+  def draw_image(data, pixel_width, pixel_height, x, y, width, height, is_jpeg: false)
+    if is_jpeg
+      jpeg_width, jpeg_height, components = jpeg_info(data)
+      raise ArgumentError, "unsupported JPEG: #{components} colour components (need 3)" unless components == 3
+
+      pixel_width  = jpeg_width  if pixel_width.zero?
+      pixel_height = jpeg_height if pixel_height.zero?
+    elsif data.bytesize != pixel_width * pixel_height * 3
+      raise ArgumentError, "raw RGB24 data must be #{pixel_width * pixel_height * 3} bytes, got #{data.bytesize}"
+    end
+
+    check(
+      @fns[:pdf_canvas_draw_image].call(
+        @handle, Fiddle::Pointer[data], data.bytesize, pixel_width, pixel_height, is_jpeg ? 1 : 0,
+        x.to_f, y.to_f, width.to_f, height.to_f
+      ),
+      'pdf_canvas_draw_image'
+    )
+  end
+
   # Draw a PdfTable at (x, y). Pass the table's handle via table.handle.
   def draw_table(table_handle, x, y)
     check(@fns[:pdf_canvas_draw_table].call(@handle, table_handle, x.to_f, y.to_f), 'pdf_canvas_draw_table')
@@ -306,6 +341,28 @@ class PdfCanvas
 
   def c_str(str) = Fiddle::Pointer[str.encode('UTF-8') + "\0"]
 
+  # [width, height, components] from the JPEG start-of-frame segment.
+  def jpeg_info(data)
+    bytes = data.b
+    pos = 2
+    if bytes.start_with?("\xFF\xD8".b)
+      while pos + 4 <= bytes.bytesize && bytes.getbyte(pos) == 0xFF
+        marker = bytes.getbyte(pos + 1)
+        if marker == 0xFF # fill byte
+          pos += 1
+          next
+        end
+        # SOF0..SOF15, excluding DHT (C4), JPG (C8) and DAC (CC).
+        if marker.between?(0xC0, 0xCF) && ![0xC4, 0xC8, 0xCC].include?(marker) && pos + 10 <= bytes.bytesize
+          height, width, components = bytes.byteslice(pos + 5, 5).unpack('nnC')
+          return [width, height, components]
+        end
+        pos += 2 + bytes.byteslice(pos + 2, 2).unpack1('n')
+      end
+    end
+    raise ArgumentError, 'data is not a JPEG image'
+  end
+
   def last_error = PdfLibrary.last_error_str(@fns)
 
   def check(ret, fn)
@@ -323,7 +380,7 @@ class PdfStyle
   def initialize(fns)
     @fns = fns
     h = fns[:pdf_style_create].call
-    raise "pdf_style_create failed: #{PdfLibrary.last_error_str(fns)}" if h.nil? || h.zero?
+    raise "pdf_style_create failed: #{PdfLibrary.last_error_str(fns)}" if PdfLibrary.null_pointer?(h)
 
     @handle = h
   end
@@ -373,7 +430,7 @@ class PdfTable
     packed = col_widths.map(&:to_f).pack('f*')
     ptr    = Fiddle::Pointer[packed]
     h = fns[:pdf_table_create].call(ptr, col_widths.length)
-    raise "pdf_table_create failed: #{PdfLibrary.last_error_str(fns)}" if h.nil? || h.zero?
+    raise "pdf_table_create failed: #{PdfLibrary.last_error_str(fns)}" if PdfLibrary.null_pointer?(h)
 
     @handle = h
     # Keep packed alive so the pointer remains valid during the call.
@@ -421,7 +478,7 @@ class PdfMerger
   def initialize(fns)
     @fns = fns
     h = fns[:pdf_merge_create].call
-    raise "pdf_merge_create failed: #{PdfLibrary.last_error_str(fns)}" if h.nil? || h.zero?
+    raise "pdf_merge_create failed: #{PdfLibrary.last_error_str(fns)}" if PdfLibrary.null_pointer?(h)
 
     @handle = h
   end
