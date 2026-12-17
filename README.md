@@ -35,7 +35,7 @@ Or add it to your `Gemfile`:
 gem 'majorsilence_pdf'
 ```
 
-The gem itself has no dependency beyond `fiddle` (Ruby's standard FFI library). You still need the `pdfnative` shared library, described below.
+The gem itself has no dependency beyond `fiddle` (Ruby's standard FFI library).
 
 ### Install Ruby
 
@@ -55,15 +55,13 @@ The gem itself has no dependency beyond `fiddle` (Ruby's standard FFI library). 
   ruby --version
   ```
 
-### Get the pdfnative shared library
+### The pdfnative library
 
-Download the native library from the [Majorsilence Reporting release](https://github.com/majorsilence/Reporting/releases) that matches the gem version (gem `27.0.0.alpha.16` matches release `v27.0.0-alpha.16`). Pick the `<version>-majorsilence-pdfnative-<platform>.zip` asset (`linux-x64`, `linux-arm64`, `osx`, `windows-x64` or `windows-arm64`) and extract it. Keep the shared library next to its sibling libraries.
+The gem comes with the `pdfnative` library on Linux (x64 and arm64, glibc), macOS (Intel and Apple silicon) and Windows (x64), and `load` finds it. On other platforms, or to use your own copy, download the `<version>-majorsilence-pdfnative-<platform>.zip` asset of the [Reporting release](https://github.com/majorsilence/Reporting/releases) that matches the gem version and pass the library's path to `load`, or set `PDFNATIVE_LIB`. Keep the library next to its sibling libraries.
 
-| Platform | Library filename |
-|---|---|
-| Linux | `pdfnative.so` |
-| macOS | `pdfnative.dylib` |
-| Windows | `pdfnative.dll` |
+If Bundler installs the gem without the library, add your platform to the lockfile, for example `bundle lock --add-platform x86_64-linux-gnu`.
+
+On Linux the library needs glibc 2.34 or later (Ubuntu 22.04, Debian 12, RHEL 9) and ICU: `apt-get install libicu-dev`. Without ICU the process is terminated on first use; if you cannot install it, set `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1` in the environment before starting it.
 
 ---
 
@@ -72,7 +70,7 @@ Download the native library from the [Majorsilence Reporting release](https://gi
 ```ruby
 require 'majorsilence_pdf'
 
-lib = PdfLibrary.load('/path/to/pdfnative.so')
+lib = PdfLibrary.load
 
 doc = PdfDocument.new(lib)
 doc.set_title('Hello World')
@@ -100,7 +98,7 @@ doc.close
 ```ruby
 require 'majorsilence_pdf'
 
-lib = PdfLibrary.load('/path/to/pdfnative.so')
+lib = PdfLibrary.load
 
 doc = PdfDocument.new(lib)
 canvas = doc.add_page(*PAGE_A4)
