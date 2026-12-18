@@ -2,6 +2,7 @@
 
 require 'fiddle'
 require 'fiddle/import'
+require 'rbconfig'
 require 'tempfile'
 
 # Ruby Fiddle wrapper for the pdfnative shared library.
@@ -67,10 +68,30 @@ PERM_PRINT_HIGH_QUALITY = 2048
 PERM_ALL                =   -1
 
 module PdfLibrary
+  # The pdfnative library inside a platform gem, or nil in the plain gem.
+  def self.bundled_path
+    ext = case RbConfig::CONFIG['host_os']
+          when /darwin/ then 'dylib'
+          when /mswin|mingw/ then 'dll'
+          else 'so'
+          end
+    path = File.join(__dir__, 'native', "pdfnative.#{ext}")
+    path if File.file?(path)
+  end
+
+  # Without an argument: PDFNATIVE_LIB if it is set, otherwise the library that came with the gem.
+  def self.default_path
+    env = ENV.fetch('PDFNATIVE_LIB', '')
+    return env unless env.empty?
+
+    bundled_path or raise LoadError, "this gem has no pdfnative library for #{RUBY_PLATFORM}. Download it from " \
+      'https://github.com/majorsilence/Reporting/releases and pass its path to load, or set PDFNATIVE_LIB.'
+  end
+
   # Load the pdfnative shared library and initialize the engine.
   # Returns a Hash of bound Fiddle::Function objects.
   # Call this once per process before creating any PdfDocument instances.
-  def self.load(lib_path)
+  def self.load(lib_path = default_path)
     lib_path = File.expand_path(lib_path)
     lib_dir  = File.dirname(lib_path)
 
